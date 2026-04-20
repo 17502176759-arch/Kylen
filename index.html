@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>好友日记本</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, sans-serif; }
+        body { background: #f0f4f8; color: #1e293b; padding: 20px; min-height: 100vh; }
+        .auth-box { background: white; padding: 35px 28px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); margin: 40px auto; max-width: 420px; }
+        .auth-title { font-size: 26px; font-weight: 600; text-align: center; margin-bottom: 8px; color: #3b82f6; }
+        .auth-input { width: 100%; padding: 14px; margin-bottom: 16px; border: 1.5px solid #e2e8f0; border-radius: 14px; font-size: 15px; outline: none; }
+        .auth-btn { width: 100%; padding: 14px; border-radius: 14px; border: none; background: linear-gradient(135deg, #3b82f6, #60a5fa); color: white; font-size: 16px; cursor: pointer; margin-bottom: 12px; }
+        .auth-btn-outline { background: transparent; color: #3b82f6; border: 1.5px solid #3b82f6; }
+        .main-box { background: white; padding: 22px; border-radius: 12px; margin-bottom: 15px; }
+        .diary-card { padding: 15px; border-bottom: 1px solid #e2e8f0; margin-bottom: 12px; }
+        .user-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+        .user-head { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+        .username { font-weight: bold; color: #3b82f6; }
+        .like-btn { color: #ef4444; cursor: pointer; }
+        .friend-item { padding: 10px; border-radius: 10px; background: #f0f4f8; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div id="loginBox" class="auth-box">
+        <div class="auth-title">📔 好友日记本</div>
+        <input class="auth-input" id="loginUser" placeholder="用户名">
+        <input class="auth-input" id="loginPwd" type="password" placeholder="密码">
+        <button class="auth-btn" onclick="login()">登录</button>
+        <button class="auth-btn auth-btn-outline" onclick="goRegister()">注册</button>
+    </div>
+
+    <div id="registerBox" class="auth-box" style="display:none;">
+        <div class="auth-title">📝 注册账号</div>
+        <input class="auth-input" id="regUser" placeholder="用户名">
+        <input class="auth-input" id="regPwd" type="password" placeholder="密码">
+        <button class="auth-btn" onclick="register()">完成注册</button>
+        <button class="auth-btn auth-btn-outline" onclick="goLogin()">返回</button>
+    </div>
+
+    <div id="mainBox" class="main-box" style="display:none;">
+        <div style="margin-bottom:12px;">当前用户：<span id="nowUser"></span></div>
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+            <button class="auth-btn" style="padding:10px;font-size:14px;" onclick="showAddFriend()">➕ 添加好友</button>
+            <button class="auth-btn auth-btn-outline" style="padding:10px;font-size:14px;" onclick="showFriendList()">👥 好友列表</button>
+        </div>
+        <div id="addFriendBox" style="display:none;margin-bottom:16px;">
+            <input class="auth-input" id="friendName" placeholder="好友用户名">
+            <button class="auth-btn" onclick="addFriend()">添加</button>
+        </div>
+        <div id="friendListBox" style="display:none;margin-bottom:16px;"></div>
+        <textarea id="myDiary" style="width:100%;height:100px;padding:12px;border:1px solid #e2e8f0;border-radius:8px;" placeholder="写下你的日记"></textarea>
+        <button class="auth-btn" onclick="publishDiary()">发布日记</button>
+        <div id="allDiaryList" style="margin-top:15px;"></div>
+    </div>
+</div>
+
+<script>
+let currentUser = localStorage.getItem("loginUser");
+function getData() {
+    let d = localStorage.getItem("diaryApp");
+    return d ? JSON.parse(d) : { users: {}, diaries: [], friends: {} };
+}
+function saveData(data) { localStorage.setItem("diaryApp", JSON.stringify(data)); }
+
+function goRegister() { loginBox.style.display = 'none'; registerBox.style.display = 'block'; }
+function goLogin() { registerBox.style.display = 'none'; loginBox.style.display = 'block'; }
+
+function register() {
+    let u = regUser.value.trim(), p = regPwd.value.trim();
+    if (!u || !p) return alert("请填写完整！");
+    let db = getData();
+    if (db.users[u]) return alert("用户名已存在！");
+    db.users[u] = { pwd: p, avatar: "https://picsum.photos/200" };
+    db.friends[u] = [];
+    saveData(db);
+    alert("注册成功！");
+    goLogin();
+}
+
+function login() {
+    let u = loginUser.value.trim(), p = loginPwd.value.trim();
+    let db = getData();
+    if (!db.users[u] || db.users[u].pwd !== p) return alert("账号或密码错误！");
+    currentUser = u;
+    localStorage.setItem("loginUser", u);
+    showMain();
+}
+
+function showMain() {
+    loginBox.style.display = 'none'; registerBox.style.display = 'none'; mainBox.style.display = 'block';
+    nowUser.innerText = currentUser;
+    renderAllDiary();
+}
+
+function publishDiary() {
+    let t = myDiary.value.trim();
+    if (!t) return alert("请输入内容！");
+    let db = getData();
+    db.diaries.unshift({
+        user: currentUser,
+        avatar: db.users[currentUser].avatar,
+        content: t,
+        time: new Date().toLocaleString(),
+        likes: 0
+    });
+    saveData(db);
+    myDiary.value = "";
+    renderAllDiary();
+}
+
+function renderAllDiary() {
+    let db = getData(), h = "";
+    db.diaries.forEach((d, i) => {
+        h += `
+        <div class="diary-card">
+            <div class="user-bar">
+                <img class="user-head" src="${d.avatar}">
+                <span class="username">${d.user}</span>
+            </div>
+            <div>${d.content}</div>
+            <div class="like-btn" onclick="likeDiary(${i})">❤️ ${d.likes}</div>
+        </div>`;
+    });
+    allDiaryList.innerHTML = h;
+}
+
+function likeDiary(i) {
+    let db = getData();
+    db.diaries[i].likes++;
+    saveData(db);
+    renderAllDiary();
+}
+
+function showAddFriend() { addFriendBox.style.display = addFriendBox.style.display ? "none" : "block"; }
+function showFriendList() { friendListBox.style.display = friendListBox.style.display ? "none" : "block"; renderFriendList(); }
+
+function addFriend() {
+    let fname = friendName.value.trim();
+    if (!fname || fname === currentUser) return alert("请输入有效用户名！");
+    let db = getData();
+    if (!db.users[fname]) return alert("用户不存在！");
+    if (db.friends[currentUser].includes(fname)) return alert("已是好友！");
+    db.friends[currentUser].push(fname);
+    saveData(db);
+    alert(`添加成功：${fname}`);
+    renderFriendList();
+}
+
+function renderFriendList() {
+    let db = getData(), list = db.friends[currentUser] || [], h = "";
+    list.forEach(f => {
+        h += `<div class="friend-item"><span>${f}</span><button onclick="alert('查看好友日记')">查看</button></div>`;
+    });
+    friendListBox.innerHTML = h || "<div style='text-align:center;color:#64748b;'>暂无好友</div>";
+}
+
+window.onload = () => { if (currentUser) showMain(); }
+</script>
+</body>
+</html>
